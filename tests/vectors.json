@@ -1,0 +1,47 @@
+{
+  "note": "Frozen known-answer values. Any port of Hydra-N v1 must reproduce these exactly.",
+  "key_a": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "key_b": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "key_c": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+  "nonce": "000102030405060708090a0b0c0d0e0f",
+  "head_index": {
+    "key": "key_a",
+    "nonce": "nonce",
+    "heads": 16,
+    "expected": 12
+  },
+  "head_index_1000": {
+    "key": "key_b",
+    "nonce": "nonce",
+    "heads": 1000,
+    "expected": 251
+  },
+  "keystream": {
+    "key": "key_a",
+    "nonce": "nonce",
+    "head": 3,
+    "length": 8,
+    "expected": "2c497fc70d6d5b15"
+  },
+  "weights_total": 133585,
+  "decode": {
+    "0000000000000000": "0000",
+    "ffffffffffffffff": "9999",
+    "8000000000000000": "4376",
+    "1f3a5c7e9b2d4f60": "0985"
+  },
+  "scrypt": {
+    "password": "correct-horse-42",
+    "salt": "00000000000000000000000000000000",
+    "cost": 10,
+    "expected": "a98af5f703bf6463a864028d842ffd3730ff9cf87821ef3fd57c4a96545b186c"
+  },
+  "message": {
+    "armor": "-----BEGIN HYDRA-N MESSAGE-----\nSFlEUgEIAAC7s/ZXBnYWso2wC91OxA8gABBtDnRzjCOF1rWi3Nfd6cZxn8TB6QTI\nBNp9kBaXmUKwLQILaambKJ2WCTEjoXwWQkyQBVbTVf0FdBQmgTD2YUGsd/WlbfSg\ncGDcZQlYTorYshzoNDElD3q+qNez8E4RL4Y509BMvToo0dJYwBPFsu38oOxsecLD\nIZ5QvEWw3+KOJA==\n-----END HYDRA-N MESSAGE-----\n",
+    "opens": {
+      "key_a": "4821",
+      "key_b": "1990",
+      "key_c": "5444"
+    }
+  }
+}
