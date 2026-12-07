@@ -65,12 +65,44 @@ class EncryptDecryptTests(CliTestCase):
         self.assertEqual(code, 0)
         self.assertIn("Trying 3 passwords", out)
 
+    def test_encrypt_warns_against_locking_a_pin_twice(self):
+        code, out, _ = self.lock_with_decoy()
+        self.assertEqual(code, 0)
+        self.assertIn("Lock each PIN once", out)
+
+    def test_attack_on_two_copies_keeps_the_real_password_and_drops_most_others(self):
+        self.lock_with_decoy()
+        copy = Path(self.folder.name) / "copy.hydra"
+        self.run_cli(
+            ["encrypt", "-o", str(copy), "--decoys", "1", "--cost", "10"],
+            ["4821", "real-pw", "real-pw", "1990", "duress-pw", "duress-pw"],
+        )
+        code, out, _ = self.run_cli(
+            ["attack", str(self.path), str(copy), "--guesses", "200", "--include-real"], ["real-pw"]
+        )
+        self.assertEqual(code, 0)
+        self.assertIn("on 2 file(s)", out)
+        self.assertIn("4821  from 'real-pw'", out)
+        agreed = int(out.split("same PIN: ")[1].split(" of ")[0].replace(",", ""))
+        self.assertLess(agreed, 20)
+
+    def test_attack_on_two_different_pins_finds_no_common_password(self):
+        self.lock_with_decoy()
+        other = Path(self.folder.name) / "other.hydra"
+        self.run_cli(["encrypt", "-o", str(other), "--cost", "10"], ["7777", "real-pw", "real-pw"])
+        code, out, _ = self.run_cli(
+            ["attack", str(self.path), str(other), "--guesses", "50", "--include-real"], ["real-pw"]
+        )
+        self.assertEqual(code, 0)
+        self.assertNotIn("from 'real-pw'", out)
+
     def test_demo_runs(self):
         code, out, _ = self.run_cli(["demo", "--guesses", "30"])
         self.assertEqual(code, 0)
         self.assertIn("HYDRA-N DEMO", out)
         self.assertIn("real password    -> 4821", out)
         self.assertIn("duress password  -> 1990", out)
+        self.assertIn("4. Where it breaks", out)
 
 
 class CliGuardTests(CliTestCase):
@@ -137,6 +169,12 @@ class CliGuardTests(CliTestCase):
             code, _, err = self.run_cli(["demo", "--guesses", bad])
             self.assertEqual(code, 2)
             self.assertIn("--guesses", err)
+
+    def test_refuses_too_many_files_before_reading_any(self):
+        files = [str(Path(self.folder.name) / f"missing{n}.hydra") for n in range(cli.MAX_FILES + 1)]
+        code, _, err = self.run_cli(["attack", *files])
+        self.assertEqual(code, 2)
+        self.assertIn(f"at most {cli.MAX_FILES} files", err)
 
     def test_refuses_an_empty_wordlist(self):
         self.lock_with_decoy()

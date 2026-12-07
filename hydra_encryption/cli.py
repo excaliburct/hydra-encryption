@@ -28,6 +28,7 @@ from .passwords import (
 )
 
 MAX_GUESSES = 100_000
+MAX_FILES = 16
 
 # Kept as a module attribute so the tests can stand in for the keyboard.
 ask_secret = getpass.getpass
@@ -68,7 +69,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ins.set_defaults(handler=_cmd_inspect)
 
     att = commands.add_parser("attack", help="brute-force a message and see what comes out")
-    att.add_argument("file")
+    att.add_argument("files", nargs="+", metavar="file",
+                     help=f"one message, or up to {MAX_FILES} to compare (the same PIN locked more than once)")
     att.add_argument("--wordlist", help="file with one password per line (default: a built-in made-up list)")
     att.add_argument("--guesses", type=int, default=300, help="how many passwords to try (default 300)")
     att.add_argument("--include-real", action="store_true",
@@ -98,6 +100,8 @@ def _cmd_encrypt(args: argparse.Namespace) -> int:
     with out.open("x", encoding="ascii") as handle:
         handle.write(message.to_armor())
     print(f"Wrote {out}: {message.head_count} heads, {len(decoys)} decoy(s), scrypt cost 2^{args.cost}.")
+    print("Lock each PIN once. Two files with the same PIN under the same password can be")
+    print("compared, and the password that opens both to the same PIN stands out.")
     return 0
 
 
@@ -122,7 +126,9 @@ def _cmd_inspect(args: argparse.Namespace) -> int:
 
 
 def _cmd_attack(args: argparse.Namespace) -> int:
-    message = _load(args.file)
+    if len(args.files) > MAX_FILES:
+        raise ValueError(f"attack compares at most {MAX_FILES} files")
+    messages = [_load(path) for path in args.files]
     if not 1 <= args.guesses <= MAX_GUESSES:
         raise ValueError(f"--guesses must be from 1 to {MAX_GUESSES:,}")
     if args.wordlist:
@@ -136,17 +142,34 @@ def _cmd_attack(args: argparse.Namespace) -> int:
         real = ask_secret("Real password to hide in the list: ")
         candidates = [c for c in candidates if c != real][: max(len(candidates) - 1, 0)]
         candidates.insert(random.randrange(len(candidates) + 1), real)
-    print(f"Trying {len(candidates):,} passwords at scrypt cost 2^{message.kdf_cost}. "
+    costs = ", ".join(sorted({f"2^{m.kdf_cost}" for m in messages}))
+    print(f"Trying {len(candidates):,} passwords on {len(messages)} file(s) at scrypt cost {costs}. "
           "The slowness is scrypt doing its job.")
     started = time.perf_counter()
-    results = Counter(decrypt_with_password(message, guess) for guess in candidates)
+    if len(messages) == 1:
+        results = Counter(decrypt_with_password(messages[0], guess) for guess in candidates)
+        seconds = time.perf_counter() - started
+        print(f"Done in {seconds:.1f} s. Every guess opened to a valid PIN; none was rejected.")
+        print(f"Different PINs to choose between: {len(results):,}")
+        print("Most common answers:")
+        for pin, hits in results.most_common(10):
+            print(f"  {pin}  x{hits}")
+        print("Nothing marks the real PIN, if it is in there at all.")
+        return 0
+    agree = []
+    for guess in candidates:
+        pins = {decrypt_with_password(m, guess) for m in messages}
+        if len(pins) == 1:
+            agree.append((guess, pins.pop()))
     seconds = time.perf_counter() - started
-    print(f"Done in {seconds:.1f} s. Every guess opened to a valid PIN; none was rejected.")
-    print(f"Different PINs to choose between: {len(results):,}")
-    print("Most common answers:")
-    for pin, hits in results.most_common(10):
-        print(f"  {pin}  x{hits}")
-    print("Nothing marks the real PIN, if it is in there at all.")
+    print(f"Done in {seconds:.1f} s.")
+    print(f"Passwords that opened every file to the same PIN: {len(agree):,} of {len(candidates):,}")
+    for guess, pin in agree[:10]:
+        print(f"  {pin}  from {guess!r}")
+    if len(agree) > 10:
+        print(f"  ... and {len(agree) - 10:,} more")
+    print("If these files hold the same PIN under the same password, that password is in this list.")
+    print("Each extra file shrinks the list. This is why you lock a PIN only once.")
     return 0
 
 

@@ -86,3 +86,14 @@ def run_demo(guesses: int = 2000, cost: int = MIN_COST, write: Callable[[str], N
     write("   So the attacker's best move is the same guess they could make without")
     write("   stealing anything. With normal encryption, every wrong password fails")
     write("   loudly and the one that works stands out at once.")
+    write("")
+
+    again = encrypt_with_password(
+        REAL_PIN, REAL_PASSWORD, decoys=[(DURESS_PASSWORD, DECOY_PIN)], heads=16, cost=cost
+    )
+    agree = [guess for guess in candidates
+             if decrypt_with_password(message, guess) == decrypt_with_password(again, guess)]
+    write("4. Where it breaks: Alice locks the same PIN again with the same password,")
+    write("   and the attacker steals both files. They try every guess on both.")
+    write(f"   Guesses that opened both files to the same PIN: {len(agree):,} of {len(candidates):,}")
+    write("   Alice's real password is one of them. So lock a PIN once, not twice.")

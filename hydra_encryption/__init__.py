@@ -17,7 +17,7 @@ from .core import (
 from .dte import DEFAULT_DTE, PinDTE, illustrative_weights, is_valid_pin
 from .passwords import decrypt_with_password, derive_key, encrypt_with_password
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "DEFAULT_DTE",

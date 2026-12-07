@@ -39,6 +39,12 @@ On Windows, use `py` instead of `python` if `python` isn't found.
      9876  x13
      ...
    The real PIN 4821 came up 1 time(s). So did 1,372 other PINs.
+   ...
+
+4. Where it breaks: Alice locks the same PIN again with the same password,
+   and the attacker steals both files. They try every guess on both.
+   Guesses that opened both files to the same PIN: 4 of 2,000
+   Alice's real password is one of them. So lock a PIN once, not twice.
 ```
 
 ## Use it
@@ -50,12 +56,13 @@ python -m hydra_encryption encrypt -o secret.hydra --decoys 1
 python -m hydra_encryption decrypt secret.hydra
 python -m hydra_encryption inspect secret.hydra
 python -m hydra_encryption attack secret.hydra --include-real
+python -m hydra_encryption attack secret.hydra copy.hydra --include-real
 ```
 
 - `encrypt` asks for the real PIN and password, then a PIN and duress password for each decoy. It refuses to overwrite an existing file.
 - `decrypt` always prints a PIN, whatever password you type.
 - `inspect` shows exactly what an attacker sees.
-- `attack` brute-forces the file with a made-up password list, or with your own list via `--wordlist words.txt`. `--include-real` hides your real password somewhere in that list.
+- `attack` brute-forces the file with a made-up password list, or with your own list via `--wordlist words.txt`. `--include-real` hides your real password somewhere in that list. Give it more than one file and it lists the passwords that open every file to the same PIN.
 
 To get a `hydra-enc` command instead, run `pip install .`.
 
@@ -87,13 +94,15 @@ open(K*) = D( head_slot(K*) XOR G(K*, slot(K*)) )
 It has three ingredients:
 
 1. **A honey encoder (E and D).** Every PIN owns a slice of the 2^64 possible 8-byte values, sized by how often people pick that PIN. `E` picks a random value from a PIN's slice. `D` maps *any* 8 bytes back to a PIN. Random bytes therefore decode to PINs that are exactly as believable as real ones. The idea comes from Juels and Ristenpart (2014).
-2. **Heads.** The real message and each decoy go into their own head, and the rest are filler. Every head is uniformly random bytes, so nobody can tell which heads carry anything. The file is always N × 8 bytes, whatever is inside.
+2. **Heads.** The real message and each decoy go into their own head, and the rest are filler. Every head is uniformly random bytes, so nobody can tell which heads carry anything or how many decoys there are. The file is always N × 8 bytes, whatever is inside. Heads are there to carry decoys. They don't make guessing slower: a wrong password opens noise whether there are 2 heads or 4,096.
 3. **Keys pick heads.** Each key's head comes from hashing the key with a fresh nonce. A key opens only its own head, and there is no tag to check, so a wrong key opens a fake instead of raising an error.
 
-Passwords become keys through scrypt, which makes every guess slow and memory-hungry. The core is all symmetric (SHAKE256 with 256-bit keys). Against a quantum computer, Grover's algorithm only cuts that to about 2^128 work.
+Passwords become keys through scrypt, which makes every guess slow and memory-hungry. The core is all symmetric (SHAKE256 with 256-bit keys). With a random 256-bit key, Grover's algorithm on a quantum computer only cuts that to about 2^128 work. With a password, the password is the weak point, quantum or not.
 
 ## What it does not do (yet)
 
+- **Don't lock the same PIN twice.** If two files hold the same PIN under the same password, an attacker tries each guess on both. The right password opens both to the same PIN. A wrong one almost never does (a handful out of 2,000 in the demo). Every extra file narrows it further. A different salt each time doesn't help, and making the files identical would give away more than it hides. `attack` takes several files so you can watch this happen.
+- **Picking the nonce leaks a little.** Hydra keeps drawing nonces until every password lands on its own head. So someone who suspects both your real and your duress password learns that their heads differ. That rules out about 1 in N such pairs, which is small, but it isn't zero.
 - **No integrity.** An authentication tag would tell an attacker when a guess is wrong, which kills the honey property. So someone can tamper with a file, and you can't detect it.
 - **The PIN table is made up.** `illustrative_weights()` only copies the general shape of real PIN popularity. The honey property is only as good as this table. If the table is wrong, fakes become spottable.
 - **Outside knowledge breaks ties.** If an attacker already knows something, such as "his PIN starts with 4", they can throw away fakes that don't fit.
@@ -129,13 +138,13 @@ To run the tests:
 python -m unittest
 ```
 
-Passing looks like `Ran 67 tests ... OK`, and it takes about a second. To prove that every safety check is really tested, run this (it takes about a minute):
+Passing looks like `Ran 71 tests ... OK`, and it takes about a second. To prove that every safety check is really tested, run this (it takes about a minute):
 
 ```
 python tools/prove_guards.py
 ```
 
-That script breaks each of the 46 checks on purpose in a throwaway copy of the code and confirms the tests catch it. Passing looks like `46 of 46 broken guards were caught by the tests.`
+That script breaks each of the 48 checks on purpose in a throwaway copy of the code and confirms the tests catch it. Passing looks like `48 of 48 broken guards were caught by the tests.`
 
 ## Roadmap
 
