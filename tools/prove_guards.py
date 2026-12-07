@@ -63,6 +63,8 @@ MUTATIONS = [
     (P + "cli.py", "if not 1 <= args.guesses <= MAX_GUESSES:", "if False:"),
     (P + "cli.py", "if not 2 <= args.guesses <= MAX_GUESSES:", "if False:"),
     (P + "cli.py", "        if not candidates:\n", "        if False:\n"),
+    (P + "cli.py", "if len(args.files) > MAX_FILES:", "if False:"),
+    (P + "cli.py", "if len(pins) == 1:", "if True:"),
 ]
 
 failures_seen = 0
